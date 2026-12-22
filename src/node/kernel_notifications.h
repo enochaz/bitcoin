@@ -38,6 +38,7 @@ inline constexpr int DEFAULT_STOPATHEIGHT{0};
 struct KernelState {
     bool chainstate_loaded{false};
     std::optional<uint256> tip_block;
+    uint32_t headers_tip_counter{0};
 };
 
 class KernelNotifications : public kernel::Notifications
@@ -48,7 +49,7 @@ public:
 
     [[nodiscard]] kernel::InterruptResult blockTip(SynchronizationState state, const CBlockIndex& index, double verification_progress) override EXCLUSIVE_LOCKS_REQUIRED(!m_tip_block_mutex);
 
-    void headerTip(SynchronizationState state, int64_t height, int64_t timestamp, bool presync) override;
+    void headerTip(SynchronizationState state, int64_t height, int64_t timestamp, bool presync) override EXCLUSIVE_LOCKS_REQUIRED(!m_tip_block_mutex);
 
     void progress(const bilingual_str& title, int progress_percent, bool resume_possible) override;
 

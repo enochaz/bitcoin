@@ -20,6 +20,7 @@
 #include <util/strencodings.h>
 #include <util/string.h>
 #include <util/translation.h>
+#include <validation.h>
 
 #include <cstdint>
 #include <string>
@@ -70,6 +71,12 @@ kernel::InterruptResult KernelNotifications::blockTip(SynchronizationState state
 void KernelNotifications::headerTip(SynchronizationState state, int64_t height, int64_t timestamp, bool presync)
 {
     uiInterface.NotifyHeaderTip(state, height, timestamp, presync);
+    if (state != SynchronizationState::POST_INIT || presync) return;
+    {
+        LOCK(m_tip_block_mutex);
+        m_state.headers_tip_counter += 1;
+        m_tip_block_cv.notify_all();
+    }
 }
 
 void KernelNotifications::progress(const bilingual_str& title, int progress_percent, bool resume_possible)

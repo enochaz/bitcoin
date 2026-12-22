@@ -120,9 +120,16 @@ std::unique_ptr<CBlockTemplate> BlockTemplateManager::WaitAndCreateNewBlock(
     const auto deadline = now + wait_options.timeout;
     const MillisecondsDouble tick{1000};
     const bool allow_min_difficulty{m_chainman.GetParams().GetConsensus().fPowAllowMinDifficultyBlocks};
+    uint32_t headers_counter{};
+
+    {
+        LOCK(m_notifications.m_tip_block_mutex);
+        headers_counter = m_notifications.m_state.headers_tip_counter;
+    }
 
     do {
         bool tip_changed{false};
+        bool headers_changed{false};
         {
             WAIT_LOCK(m_notifications.m_tip_block_mutex, lock);
             // Note that wait_until() checks the predicate before waiting
@@ -133,8 +140,10 @@ std::unique_ptr<CBlockTemplate> BlockTemplateManager::WaitAndCreateNewBlock(
                 // method on BlockTemplate and no template could have been
                 // generated before a tip exists.
                 tip_changed = Assume(tip_block) && tip_block != block_template.block.hashPrevBlock;
-                return tip_changed || m_chainman.m_interrupt || interrupt_wait;
+                headers_changed = headers_counter != m_notifications.m_state.headers_tip_counter;
+                return tip_changed || headers_changed || m_chainman.m_interrupt || interrupt_wait;
             });
+            headers_counter = m_notifications.m_state.headers_tip_counter;
             if (interrupt_wait) {
                 interrupt_wait = false;
                 return nullptr;
