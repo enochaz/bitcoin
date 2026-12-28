@@ -141,7 +141,7 @@ std::unique_ptr<CBlockTemplate> BlockTemplateManager::WaitAndCreateNewBlock(
                 // generated before a tip exists.
                 tip_changed = Assume(tip_block) && tip_block != block_template.block.hashPrevBlock;
                 headers_changed = headers_counter != m_notifications.m_state.headers_tip_counter;
-                return tip_changed || headers_changed || m_chainman.m_interrupt || interrupt_wait;
+                return tip_changed || (headers_changed && wait_options.headers_ahead) || m_chainman.m_interrupt || interrupt_wait;
             });
             headers_counter = m_notifications.m_state.headers_tip_counter;
             if (interrupt_wait) {

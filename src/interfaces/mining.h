@@ -97,8 +97,8 @@ public:
     /**
      * Waits for fees in the next block to rise, a new tip or the timeout.
      *
-     * @param[in] options   Control the timeout (default forever) and by how much total fees
-     *                      for the next block should rise (default infinite).
+     * @param[in] options   Control the timeout (default forever), opt-in flag for headers-ahead
+     *                      and by how much total fees for the next block should rise (default infinite).
      *                      Throws std::runtime_error if the timeout is negative or NaN.
      *
      * @returns a new BlockTemplate or nothing if the timeout occurs.

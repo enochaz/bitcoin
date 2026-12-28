@@ -113,6 +113,12 @@ struct BlockWaitOptions {
      * checks and only returning new templates when the chain tip changes.
      */
     CAmount fee_threshold{MAX_MONEY};
+    /**
+     * Allow returning an empty block template built on a header that directly
+     * extends the validated chain tip, before the corresponding block has been
+     * validated. Disabled by default
+     */
+    bool headers_ahead{false};
 };
 
 struct BlockCheckOptions {

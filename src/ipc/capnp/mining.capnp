@@ -55,6 +55,7 @@ struct BlockCreateOptions $Proxy.wrap("node::BlockCreateOptions") {
 struct BlockWaitOptions $Proxy.wrap("node::BlockWaitOptions") {
     timeout @0 : Float64 = .maxDouble $Proxy.name("timeout");
     feeThreshold @1 : Int64 = .maxMoney $Proxy.name("fee_threshold");
+    headersAhead @2 : Bool = false $Proxy.name("headers_ahead");
 }
 
 struct BlockCheckOptions $Proxy.wrap("node::BlockCheckOptions") {
