@@ -76,6 +76,9 @@ public:
     /** Construct a new block template */
     util::NotNullUniquePtr<CBlockTemplate> CreateNewBlock();
 
+    /** Construct a new empty block template */
+    util::NotNullUniquePtr<CBlockTemplate> CreateNewEmptyBlock(const CBlockIndex* pindex);
+
     /** The number of transactions in the last assembled block (excluding coinbase transaction) */
     inline static std::optional<int64_t> m_last_block_num_txs{};
     /** The weight of the last assembled block (including reserved weight for block header, txs count and coinbase tx) */
@@ -104,6 +107,9 @@ private:
       * This check should always succeed, and is here
       * only as an extra check in case of a bug */
     bool TestChunkTransactions(const std::vector<CTxMemPoolEntryRef>& txs) const;
+
+    /** Construct a coinbase transaction */
+    void CreateCoinbaseTx(const CBlockIndex* pindexPrev);
 };
 
 /**

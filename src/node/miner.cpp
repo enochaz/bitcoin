@@ -123,45 +123,11 @@ void BlockAssembler::resetBlock()
     nFees = 0;
 }
 
-util::NotNullUniquePtr<CBlockTemplate> BlockAssembler::CreateNewBlock()
+void BlockAssembler::CreateCoinbaseTx(const CBlockIndex* pindexPrev)
 {
-    const auto time_start{SteadyClock::now()};
-
-    resetBlock();
-
-    pblocktemplate = std::make_unique<CBlockTemplate>();
-    CBlock* const pblock = &pblocktemplate->block; // pointer for convenience
-
-    // Add dummy coinbase tx as first transaction. It is skipped by the
-    // getblocktemplate RPC and mining interface consumers must not use it.
-    pblock->vtx.emplace_back();
-
     LOCK(::cs_main);
-    CBlockIndex* pindexPrev = m_chainstate.m_chain.Tip();
-    assert(pindexPrev != nullptr);
-    nHeight = pindexPrev->nHeight + 1;
 
-    pblock->nVersion = m_chainstate.m_chainman.m_versionbitscache.ComputeBlockVersion(pindexPrev, chainparams.GetConsensus());
-    // -regtest only: allow overriding block.nVersion with
-    // -blockversion=N to test forking scenarios
-    if (chainparams.MineBlocksOnDemand()) {
-        pblock->nVersion = gArgs.GetIntArg("-blockversion", pblock->nVersion);
-    }
-
-    pblock->nTime = TicksSinceEpoch<std::chrono::seconds>(NodeClock::now());
-    m_lock_time_cutoff = pindexPrev->GetMedianTimePast();
-
-    if (m_mempool) {
-        LOCK(m_mempool->cs);
-        m_mempool->StartBlockBuilding();
-        addChunks();
-        m_mempool->StopBlockBuilding();
-    }
-
-    const auto time_1{SteadyClock::now()};
-
-    m_last_block_num_txs = nBlockTx;
-    m_last_block_weight = nBlockWeight;
+    CBlock* const pblock = &pblocktemplate->block; // pointer for convenience
 
     // Create coinbase transaction.
     CMutableTransaction coinbaseTx;
@@ -227,6 +193,50 @@ util::NotNullUniquePtr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     UpdateTime(pblock, chainparams.GetConsensus(), pindexPrev);
     pblock->nBits          = GetNextWorkRequired(pindexPrev, pblock, chainparams.GetConsensus());
     pblock->nNonce         = 0;
+}
+
+util::NotNullUniquePtr<CBlockTemplate> BlockAssembler::CreateNewBlock()
+{
+    const auto time_start{SteadyClock::now()};
+
+    resetBlock();
+
+    pblocktemplate = std::make_unique<CBlockTemplate>();
+    CBlock* const pblock = &pblocktemplate->block; // pointer for convenience
+
+    // Add dummy coinbase tx as first transaction. It is skipped by the
+    // getblocktemplate RPC and mining interface consumers must not use it.
+    pblock->vtx.emplace_back();
+
+    LOCK(::cs_main);
+    CBlockIndex* pindexPrev = m_chainstate.m_chain.Tip();
+    assert(pindexPrev != nullptr);
+    nHeight = pindexPrev->nHeight + 1;
+
+    pblock->nVersion = m_chainstate.m_chainman.m_versionbitscache.ComputeBlockVersion(pindexPrev, chainparams.GetConsensus());
+    // -regtest only: allow overriding block.nVersion with
+    // -blockversion=N to test forking scenarios
+    if (chainparams.MineBlocksOnDemand()) {
+        pblock->nVersion = gArgs.GetIntArg("-blockversion", pblock->nVersion);
+    }
+
+    pblock->nTime = TicksSinceEpoch<std::chrono::seconds>(NodeClock::now());
+    m_lock_time_cutoff = pindexPrev->GetMedianTimePast();
+
+    if (m_mempool) {
+        LOCK(m_mempool->cs);
+        m_mempool->StartBlockBuilding();
+        addChunks();
+        m_mempool->StopBlockBuilding();
+    }
+
+    const auto time_1{SteadyClock::now()};
+
+    m_last_block_num_txs = nBlockTx;
+    m_last_block_weight = nBlockWeight;
+
+    // Create coinbase transaction.
+    CreateCoinbaseTx(pindexPrev);
 
     if (m_options.test_block_validity) {
         if (BlockValidationState state{TestBlockValidity(m_chainstate, *pblock, /*check_pow=*/false, /*check_merkle_root=*/false)}; !state.IsValid()) {
@@ -239,6 +249,36 @@ util::NotNullUniquePtr<CBlockTemplate> BlockAssembler::CreateNewBlock()
              Ticks<MillisecondsDouble>(time_1 - time_start),
              Ticks<MillisecondsDouble>(time_2 - time_1),
              Ticks<MillisecondsDouble>(time_2 - time_start));
+
+    return util::NotNull{std::move(pblocktemplate)};
+}
+
+util::NotNullUniquePtr<CBlockTemplate> BlockAssembler::CreateNewEmptyBlock(const CBlockIndex* pindex)
+{
+    resetBlock();
+    pblocktemplate = std::make_unique<CBlockTemplate>();
+    CBlock* const pblock = &pblocktemplate->block;
+
+    pblock->vtx.emplace_back();
+
+    nHeight = pindex->nHeight + 1;
+
+    LOCK(::cs_main);
+
+    pblock->nVersion = m_chainstate.m_chainman.m_versionbitscache.ComputeBlockVersion(pindex, chainparams.GetConsensus());
+    // -regtest only: allow overriding block.nVersion with
+    // -blockversion=N to test forking scenarios
+    if (chainparams.MineBlocksOnDemand()) {
+        pblock->nVersion = gArgs.GetIntArg("-blockversion", pblock->nVersion);
+    }
+
+    pblock->nTime = TicksSinceEpoch<std::chrono::seconds>(NodeClock::now());
+
+    m_last_block_num_txs = nBlockTx;
+    m_last_block_weight = nBlockWeight;
+
+    // Create coinbase transaction.
+    CreateCoinbaseTx(pindex);
 
     return util::NotNull{std::move(pblocktemplate)};
 }

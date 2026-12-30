@@ -49,6 +49,15 @@ util::NotNullUniquePtr<CBlockTemplate> BlockTemplateManager::CreateNewTemplate(c
     }.CreateNewBlock();
 }
 
+util::NotNullUniquePtr<CBlockTemplate> BlockTemplateManager::CreateNewEmptyTemplate(const BlockCreateOptions& options, const CBlockIndex* pindex)
+{
+    return BlockAssembler{
+        m_chainman.ActiveChainstate(),
+        &m_mempool,
+        MergeMiningOptions(options, m_block_create_args),
+    }.CreateNewEmptyBlock(pindex);
+}
+
 bool BlockTemplateManager::SubmitBlock(const std::shared_ptr<const CBlock>& block, std::string& reason, std::string& debug)
 {
     reason.clear();
@@ -166,6 +175,19 @@ std::unique_ptr<CBlockTemplate> BlockTemplateManager::WaitAndCreateNewBlock(
             }
         }
 
+        if (headers_changed && wait_options.headers_ahead) {
+            const CBlockIndex* best_header{m_chainman.m_best_header};
+            const CBlockIndex* tip{m_chainman.ActiveChain().Tip()};
+
+            // Only consider headers that extend the active tip, ignore competing branches
+            // and header is restricted to one block ahead of tip
+            if (best_header && tip && best_header->GetAncestor(tip->nHeight) == tip && (best_header->nHeight - tip->nHeight) == 1) {
+                auto new_tmpl = CreateNewEmptyTemplate(create_options, best_header);
+
+                return new_tmpl;
+            }
+        }
+
         /**
          * We determine if fees increased compared to the previous template by generating
          * a fresh template. There may be more efficient ways to determine how much
@@ -190,7 +212,6 @@ std::unique_ptr<CBlockTemplate> BlockTemplateManager::WaitAndCreateNewBlock(
             Assume(wait_options.fee_threshold != MAX_MONEY);
             if (new_fees >= current_fees + wait_options.fee_threshold) return new_tmpl;
         }
-
         now = SteadyClock::now();
     } while (now < deadline);
 

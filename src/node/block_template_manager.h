@@ -17,6 +17,7 @@ class CBlock;
 class ChainstateManager;
 class CTxMemPool;
 class uint256;
+class CBlockIndex;
 
 namespace interfaces {
 struct BlockRef;
@@ -49,6 +50,9 @@ public:
 
     /** Create a fresh block template, applying init-time defaults to any unset options. */
     util::NotNullUniquePtr<CBlockTemplate> CreateNewTemplate(const BlockCreateOptions& options);
+
+    /** Create an empty block template, applying init-time defaults to any unset options. */
+    util::NotNullUniquePtr<CBlockTemplate> CreateNewEmptyTemplate(const BlockCreateOptions& options, const CBlockIndex* pindex);
 
     /** Submit a block via ProcessNewBlock and capture validation state.
      *  @return whether the block was accepted as a new valid block. */
